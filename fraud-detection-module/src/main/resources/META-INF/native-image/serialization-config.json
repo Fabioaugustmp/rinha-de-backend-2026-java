@@ -1,0 +1,6 @@
+{
+  "types": [
+    { "name": "com.rinha.fraud.api.dto.FraudResponse" },
+    { "name": "com.rinha.fraud.api.dto.ErrorResponse" }
+  ]
+}

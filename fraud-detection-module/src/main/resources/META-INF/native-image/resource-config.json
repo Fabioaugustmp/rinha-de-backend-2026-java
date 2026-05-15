@@ -1,0 +1,9 @@
+{
+  "resources": {
+    "includes": [
+      { "pattern": "mcc_risk\\.json" },
+      { "pattern": "normalization\\.json" },
+      { "pattern": "application\\.yaml" }
+    ]
+  }
+}

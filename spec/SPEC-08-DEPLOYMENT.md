@@ -10,7 +10,7 @@ Define all deployment artifacts required for the `submission` branch: the multi-
 
 ```
 main branch:
-  └─ Full source code (src/, pom.xml, specs/, etc.)
+  └─ Full source code (src/, build.gradle, settings.gradle, specs/, etc.)
   └─ info.json
   └─ docker/ (Dockerfile, nginx.conf)
 
@@ -39,10 +39,12 @@ WORKDIR /build
 # Install native-image tool
 RUN gu install native-image 2>/dev/null || true
 
-# Copy pom.xml first for dependency caching
-COPY pom.xml .
-RUN --mount=type=cache,target=/root/.m2 \
-    mvn dependency:go-offline -q
+# Copy Gradle wrapper and build files first for dependency caching
+COPY gradlew gradlew.bat ./
+COPY gradle/ gradle/
+COPY build.gradle settings.gradle ./
+RUN --mount=type=cache,target=/root/.gradle/caches \
+    ./gradlew dependencies -q --no-daemon
 
 # Copy source code
 COPY src/ src/
@@ -53,10 +55,9 @@ COPY resources/mcc_risk.json      src/main/resources/
 COPY resources/normalization.json src/main/resources/
 
 # Run Spring AOT + Native Image compilation
-RUN --mount=type=cache,target=/root/.m2 \
-    mvn -Pnative -DskipTests \
-        --no-transfer-progress \
-        package
+RUN --mount=type=cache,target=/root/.gradle/caches \
+    ./gradlew nativeCompile -x test \
+        --no-daemon
 
 # Stage 2: Minimal runtime image
 FROM debian:bookworm-slim AS runtime
@@ -70,7 +71,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy the native binary
-COPY --from=builder /build/target/rinha-fraud ./rinha-fraud
+COPY --from=builder /build/build/native/nativeCompile/rinha-fraud ./rinha-fraud
 
 # Create resources directory (dataset will be mounted here)
 RUN mkdir -p /app/resources
@@ -82,7 +83,7 @@ ENTRYPOINT ["./rinha-fraud"]
 ### Stage 1 Notes
 
 - `graalvm-community:25` is the official GraalVM Community Edition image for JDK 25
-- Maven wrapper (`mvnw`) can be used instead of system Maven
+- Gradle wrapper (`gradlew`) is used instead of system Gradle — no Gradle installation required in the image
 - `--no-transfer-progress` reduces log noise in CI
 - `gu install native-image` is needed for some GraalVM base images (already included in others)
 
@@ -330,7 +331,7 @@ jobs:
           native-image-job-reports: 'true'
 
       - name: Build Native Image
-        run: mvn -Pnative -DskipTests package
+        run: ./gradlew nativeCompile -x test --no-daemon
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
@@ -351,7 +352,7 @@ jobs:
 git checkout submission   # or: git checkout -b submission
 
 # Ensure only deployment artifacts are present
-git rm -rf src/ pom.xml specs/ .github/
+git rm -rf src/ build.gradle settings.gradle gradle/ gradlew gradlew.bat specs/ .github/
 
 # Add deployment files
 cp docker-compose.yml .

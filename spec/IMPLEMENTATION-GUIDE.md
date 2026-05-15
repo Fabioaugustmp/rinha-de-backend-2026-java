@@ -6,14 +6,14 @@ This document defines the recommended implementation order and the exact accepta
 
 ## Phase 1: Project Skeleton (Day 1)
 
-### Step 1.1 — Maven project + module declarations
+### Step 1.1 — Gradle project + module declarations
 
 **Do:**
-- Create `pom.xml` per SPEC-07 Section 3
+- Create `build.gradle` per SPEC-07 Section 3
 - Verify `--add-modules=jdk.incubator.vector` compiles a Hello World
-- Add `native` Maven profile
+- Add `native` Gradle task configuration
 
-**Done when:** `mvn compile` succeeds with zero warnings about the incubator module.
+**Done when:** `./gradlew compileJava` succeeds with zero warnings about the incubator module.
 
 ---
 
@@ -142,7 +142,7 @@ This document defines the recommended implementation order and the exact accepta
 ### Step 5.1 — Compile to Native Image (JVM mode first)
 
 **Do:**
-- Run `mvn spring-boot:run` with the full 3M dataset
+- Run `./gradlew bootRun` with the full 3M dataset
 - Confirm startup completes in < 120 seconds
 - Confirm `/ready` returns 200
 - Run 100 POSTs and verify all return 200
@@ -154,7 +154,7 @@ This document defines the recommended implementation order and the exact accepta
 ### Step 5.2 — Compile to Native Image
 
 **Do:**
-- Run `mvn -Pnative package`
+- Run `./gradlew nativeCompile`
 - Fix any reflection errors (add to `reflect-config.json`)
 - Fix any class initialization errors (add `--initialize-at-run-time`)
 - Run the binary locally with full dataset

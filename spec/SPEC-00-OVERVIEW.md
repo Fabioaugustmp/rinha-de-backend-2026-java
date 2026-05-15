@@ -134,7 +134,8 @@ rinha-fraud/
 │   ├── Dockerfile
 │   └── nginx.conf
 ├── docker-compose.yml
-├── pom.xml
+├── build.gradle
+├── settings.gradle
 └── info.json
 ```
 

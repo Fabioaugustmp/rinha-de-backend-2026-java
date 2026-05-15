@@ -1,13 +1,16 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '4.1.0-SNAPSHOT'
+    id 'org.springframework.boot' version '3.5.0'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'org.graalvm.buildtools.native' version '1.1.0'
+    id 'org.graalvm.buildtools.native' version '0.10.6'
 }
 
-group = 'com.example'
-version = '0.0.1-SNAPSHOT'
-description = 'fraud-detection-module'
+group = 'com.rinha.fraud'
+version = '1.0.0'
+
+springBoot {
+    mainClass = 'com.rinha.fraud.FraudApplication'
+}
 
 java {
     toolchain {
@@ -17,15 +20,53 @@ java {
 
 repositories {
     mavenCentral()
-    maven { url = 'https://repo.spring.io/snapshot' }
 }
 
 dependencies {
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
-    testImplementation 'org.springframework.boot:spring-boot-starter-actuator-test'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.projectreactor:reactor-test'
 }
 
-tasks.named('test') {
+// Panama Vector API module + preview features at compile time
+tasks.withType(JavaCompile).configureEach {
+    options.release = 25
+    options.compilerArgs += [
+        '--add-modules=jdk.incubator.vector',
+        '--enable-preview'
+    ]
+}
+
+// Panama module + preview features also needed at test runtime
+tasks.withType(Test).configureEach {
     useJUnitPlatform()
+    jvmArgs '--add-modules=jdk.incubator.vector', '--enable-preview'
+}
+
+// Panama module + preview features for bootRun (Phase 5.1 JVM smoke test)
+bootRun {
+    jvmArgs '--add-modules=jdk.incubator.vector', '--enable-preview'
+}
+
+graalvmNative {
+    binaries {
+        main {
+            imageName = 'rinha-fraud'
+            mainClass = 'com.rinha.fraud.FraudApplication'
+            buildArgs.addAll([
+                '--add-modules=jdk.incubator.vector',
+                '--enable-preview',
+                '-O2',
+                '--no-fallback',
+                '--initialize-at-build-time=',
+                '--initialize-at-run-time=com.rinha.fraud.infra.dataset.DatasetLoader',
+                '-H:+ReportExceptionStackTraces',
+                '-march=compatibility',
+                '--gc=serial',
+                '-R:MinHeapSize=60m',
+                '-R:MaxHeapSize=120m'
+            ])
+        }
+    }
 }

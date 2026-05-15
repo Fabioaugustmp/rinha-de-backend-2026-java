@@ -1,0 +1,8 @@
+fraud-detection-module/build/
+fraud-detection-module/.gradle/
+.git/
+.github/
+spec/
+docs/
+*.md
+.claude/

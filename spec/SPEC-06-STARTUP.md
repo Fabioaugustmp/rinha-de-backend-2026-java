@@ -153,7 +153,7 @@ Panama Vector API is in `jdk.incubator.vector` module. For Native Image, add:
 --add-modules jdk.incubator.vector
 ```
 
-In GraalVM Native Image build arguments (pom.xml plugin config). See SPEC-07.
+In GraalVM Native Image build arguments (build.gradle plugin config). See SPEC-07.
 
 ---
 

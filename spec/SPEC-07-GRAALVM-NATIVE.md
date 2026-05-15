@@ -13,135 +13,97 @@ Define all configuration required to successfully compile the Spring Boot applic
 | GraalVM JDK | 25 (Community Edition) | `graalvm-community-25` |
 | `native-image` | bundled with GraalVM 25 | No separate install |
 | Spring Boot | 3.5.x | Full AOT + Native Image support |
-| Maven | 3.9.x | Uses `native-maven-plugin` |
+| Gradle | 8.x | Uses `org.graalvm.buildtools.native` plugin |
 | Docker | 27+ | Multi-stage build |
 | Platform | linux/amd64 | Must cross-compile from macOS/Windows |
 
 ---
 
-## 3. `pom.xml` Configuration
+## 3. `build.gradle` Configuration
 
-### Parent and Core Dependencies
+### `settings.gradle`
 
-```xml
-<parent>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter-parent</artifactId>
-    <version>3.5.0</version>
-</parent>
-
-<properties>
-    <java.version>25</java.version>
-    <maven.compiler.source>25</maven.compiler.source>
-    <maven.compiler.target>25</maven.compiler.target>
-    <!-- Enable preview features for Valhalla value types (if used) -->
-    <maven.compiler.enablePreview>true</maven.compiler.enablePreview>
-</properties>
-
-<dependencies>
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-webflux</artifactId>
-    </dependency>
-
-    <!-- Jackson for JSON -->
-    <dependency>
-        <groupId>com.fasterxml.jackson.core</groupId>
-        <artifactId>jackson-databind</artifactId>
-    </dependency>
-
-    <!-- Test -->
-    <dependency>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-test</artifactId>
-        <scope>test</scope>
-    </dependency>
-    <dependency>
-        <groupId>io.projectreactor</groupId>
-        <artifactId>reactor-test</artifactId>
-        <scope>test</scope>
-    </dependency>
-</dependencies>
+```groovy
+rootProject.name = 'rinha-fraud'
 ```
 
-### Native Image Plugin
+### `build.gradle` — Plugins, Dependencies & Compiler
 
-```xml
-<build>
-    <plugins>
-        <!-- Spring Boot plugin with AOT processing -->
-        <plugin>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-maven-plugin</artifactId>
-            <configuration>
-                <image>
-                    <name>rinha-fraud:latest</name>
-                    <builder>paketobuildpacks/builder-jammy-tiny:latest</builder>
-                    <!-- Alternative: use custom Dockerfile instead of buildpack -->
-                </image>
-            </configuration>
-            <executions>
-                <execution>
-                    <id>process-aot</id>
-                    <goals><goal>process-aot</goal></goals>
-                </execution>
-            </executions>
-        </plugin>
+```groovy
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.0'
+    id 'io.spring.dependency-management' version '1.1.7'
+    id 'org.graalvm.buildtools.native' version '0.10.6'
+}
 
-        <!-- GraalVM Native Image plugin -->
-        <plugin>
-            <groupId>org.graalvm.buildtools</groupId>
-            <artifactId>native-maven-plugin</artifactId>
-            <version>0.10.6</version>
-            <configuration>
-                <imageName>rinha-fraud</imageName>
-                <mainClass>com.rinha.fraud.FraudApplication</mainClass>
-                <buildArgs>
-                    <!-- Panama Vector API module -->
-                    <buildArg>--add-modules=jdk.incubator.vector</buildArg>
-                    <!-- Enable preview (for Java 25 value types if used) -->
-                    <buildArg>--enable-preview</buildArg>
-                    <!-- Optimize for size first, then performance -->
-                    <buildArg>-O2</buildArg>
-                    <!-- Remove unused classes/methods -->
-                    <buildArg>--no-fallback</buildArg>
-                    <!-- Disable fallback image (fail hard, not silent) -->
-                    <buildArg>--initialize-at-build-time=</buildArg>
-                    <!-- Initialize only explicitly listed classes at build time -->
-                    <buildArg>--initialize-at-run-time=com.rinha.fraud.infra.dataset.DatasetLoader</buildArg>
-                    <!-- Verbose output for debugging builds -->
-                    <buildArg>-H:+ReportExceptionStackTraces</buildArg>
-                    <!-- Target linux/amd64 for Docker -->
-                    <buildArg>-march=compatibility</buildArg>
-                    <!-- GC: use Serial GC for smallest footprint -->
-                    <buildArg>--gc=serial</buildArg>
-                    <!-- Heap settings -->
-                    <buildArg>-R:MinHeapSize=60m</buildArg>
-                    <buildArg>-R:MaxHeapSize=120m</buildArg>
-                </buildArgs>
-            </configuration>
-            <executions>
-                <execution>
-                    <id>build-native</id>
-                    <goals><goal>compile-no-fork</goal></goals>
-                    <phase>package</phase>
-                </execution>
-            </executions>
-        </plugin>
+group = 'com.rinha.fraud'
+version = '1.0.0'
 
-        <!-- Compiler plugin with Panama module -->
-        <plugin>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-compiler-plugin</artifactId>
-            <configuration>
-                <compilerArgs>
-                    <arg>--add-modules=jdk.incubator.vector</arg>
-                    <arg>--enable-preview</arg>
-                </compilerArgs>
-            </configuration>
-        </plugin>
-    </plugins>
-</build>
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.projectreactor:reactor-test'
+}
+
+// Panama Vector API module + preview features at compile time
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs += [
+        '--add-modules=jdk.incubator.vector',
+        '--enable-preview'
+    ]
+}
+
+// Panama module + preview features also needed at test runtime
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    jvmArgs '--add-modules=jdk.incubator.vector', '--enable-preview'
+}
+```
+
+### GraalVM Native Image Plugin Configuration
+
+```groovy
+graalvmNative {
+    binaries {
+        main {
+            imageName = 'rinha-fraud'
+            mainClass = 'com.rinha.fraud.FraudApplication'
+            buildArgs.addAll([
+                // Panama Vector API module
+                '--add-modules=jdk.incubator.vector',
+                // Enable preview (for Java 25 value types if used)
+                '--enable-preview',
+                // Optimize for performance
+                '-O2',
+                // Fail hard — no JVM fallback
+                '--no-fallback',
+                // Initialize only explicitly listed classes at build time
+                '--initialize-at-build-time=',
+                '--initialize-at-run-time=com.rinha.fraud.infra.dataset.DatasetLoader',
+                // Verbose output for debugging builds
+                '-H:+ReportExceptionStackTraces',
+                // Target linux/amd64 for Docker
+                '-march=compatibility',
+                // GC: use Serial GC for smallest footprint
+                '--gc=serial',
+                // Heap settings
+                '-R:MinHeapSize=60m',
+                '-R:MaxHeapSize=120m'
+            ])
+        }
+    }
+}
 ```
 
 ---
@@ -348,8 +310,8 @@ Actually, `FloatVector.SPECIES_256` is a runtime constant in GraalVM 25 — it s
 
 Before tagging the `submission` branch, verify:
 
-- [ ] `mvn -Pnative package` completes without error
-- [ ] Output binary: `target/rinha-fraud` exists and is executable
+- [ ] `./gradlew nativeCompile` completes without error
+- [ ] Output binary: `build/native/nativeCompile/rinha-fraud` exists and is executable
 - [ ] Binary runs on linux/amd64: `docker run --platform linux/amd64 ... ./rinha-fraud`
 - [ ] `/ready` returns 503 during startup, then 200 after index builds
 - [ ] POST `/fraud-score` with canonical request returns correct response
@@ -360,14 +322,14 @@ Before tagging the `submission` branch, verify:
 
 ## 10. AOT Processing (Spring Boot 3.x)
 
-Spring Boot 3.x generates AOT artifacts during `mvn process-aot`. These include:
+Spring Boot 3.x generates AOT artifacts during `./gradlew processAot`. These include:
 - Pre-computed bean factory code (no reflection needed at startup)
 - Generated `reflect-config.json` additions
 - Proxy class registrations
 
 The generated code goes into `target/spring-aot/`. Do not edit these files; they are regenerated on each build.
 
-**Important:** Run `mvn spring-boot:process-aot` before `mvn native:compile` in CI. The native-maven-plugin's `compile-no-fork` goal does this automatically when bound to the `package` phase.
+**Important:** Run `./gradlew processAot` before `./gradlew nativeCompile` in CI. The `org.graalvm.buildtools.native` plugin's `nativeCompile` task triggers AOT processing automatically via its dependency on `processAot`.
 
 ---
 
@@ -376,7 +338,7 @@ The generated code goes into `target/spring-aot/`. Do not edit these files; they
 ```
 Environment: GitHub Actions (2-core, 7 GB RAM)
 
-  Maven compile + test:    ~2-3 min
+  Gradle compile + test:   ~2-3 min
   Spring AOT processing:   ~1 min
   Native Image compilation: ~8-12 min
   Total CI build:          ~12-16 min
@@ -385,8 +347,8 @@ Local (developer machine, M3 Mac, Rosetta cross-compile):
   Native Image: ~6-8 min
 ```
 
-Use Docker BuildKit cache mounts to cache Maven dependencies between builds:
+Use Docker BuildKit cache mounts to cache Gradle dependencies between builds:
 ```dockerfile
-RUN --mount=type=cache,target=/root/.m2 \
-    mvn -Pnative -DskipTests package
+RUN --mount=type=cache,target=/root/.gradle/caches \
+    ./gradlew nativeCompile -x test --no-daemon
 ```

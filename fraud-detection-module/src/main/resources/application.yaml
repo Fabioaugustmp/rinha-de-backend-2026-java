@@ -1,3 +1,24 @@
 spring:
   application:
-    name: fraud-detection-module
+    name: rinha-fraud
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: false
+      fail-on-null-for-primitives: false
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: 8080
+  netty:
+    connection-timeout: 2000ms
+    idle-timeout: 5000ms
+
+management:
+  endpoints:
+    enabled-by-default: false
+
+logging:
+  level:
+    root: WARN
+    com.rinha.fraud: INFO
