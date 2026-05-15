@@ -62,6 +62,7 @@ graalvmNative {
                 '--initialize-at-build-time=',
                 '--initialize-at-run-time=com.rinha.fraud.infra.dataset.DatasetLoader',
                 '-H:+ReportExceptionStackTraces',
+                '-H:+VectorAPISupport',
                 '-march=compatibility',
                 '--gc=serial',
                 '-R:MinHeapSize=60m',
