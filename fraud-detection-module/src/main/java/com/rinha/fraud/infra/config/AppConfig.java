@@ -22,8 +22,11 @@ import org.springframework.context.annotation.Configuration;
  *   4. ivfIndex             ← ~50 s (blocks until build completes)
  *
  * HTTP server starts only after all beans are initialized → /ready returns 200 immediately.
+ *
+ * proxyBeanMethods=false: no inter-bean @Bean method calls exist here, so CGLIB proxy
+ * is unnecessary. Required for GraalVM Native Image (CGLIB runtime enhancement unsupported).
  */
-@Configuration
+@Configuration(proxyBeanMethods = false)
 public class AppConfig {
 
     private static final Logger log = LoggerFactory.getLogger(AppConfig.class);
