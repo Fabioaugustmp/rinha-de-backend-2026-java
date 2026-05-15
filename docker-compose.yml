@@ -24,12 +24,6 @@ services:
     image: famptech/rinha-fraud:latest
     container_name: rinha-api-1
     hostname: api-1
-    environment:
-      JAVA_TOOL_OPTIONS: >-
-        -Xms60m
-        -Xmx115m
-        -XX:+UseSerialGC
-        -Djdk.incubator.vector.VECTOR_ACCESS_OOB_CHECK=0
     volumes:
       - ./resources:/app/resources:ro
     networks:
@@ -44,12 +38,6 @@ services:
     image: famptech/rinha-fraud:latest
     container_name: rinha-api-2
     hostname: api-2
-    environment:
-      JAVA_TOOL_OPTIONS: >-
-        -Xms60m
-        -Xmx115m
-        -XX:+UseSerialGC
-        -Djdk.incubator.vector.VECTOR_ACCESS_OOB_CHECK=0
     volumes:
       - ./resources:/app/resources:ro
     networks:
