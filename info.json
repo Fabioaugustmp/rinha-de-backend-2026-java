@@ -1,9 +1,9 @@
 {
     "participants": ["Fabio"],
     "social": [
-        "https://github.com/famptech"
+        "https://github.com/Fabioaugustmp"
     ],
-    "source-code-repo": "https://github.com/famptech/rinha-de-backend-2026-java",
+    "source-code-repo": "https://github.com/Fabioaugustmp/rinha-de-backend-2026-java",
     "stack": ["Java 25", "GraalVM Native Image", "Spring Boot WebFlux", "IVF KNN", "nginx"],
     "open_to_work": false
 }
